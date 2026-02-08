@@ -1,0 +1,175 @@
+-- blofree v3
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "blofreeGui"
+gui.ResetOnSpawn = false
+gui.Parent = playerGui
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 340, 0, 150)
+main.Position = UDim2.new(0.5, -170, 0.5, -75)
+main.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+main.BorderSizePixel = 0
+main.Parent = gui
+main.Active = true
+main.Draggable = true
+
+local mainCorner = Instance.new("UICorner", main)
+mainCorner.CornerRadius = UDim.new(0, 14)
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundTransparency = 1
+title.Text = "blofree"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 26
+title.TextColor3 = Color3.new(1,1,1)
+title.Parent = main
+
+-- Toggle Button
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(0, 80, 0, 28)
+toggle.Position = UDim2.new(1, -100, 0, 8)
+toggle.Text = "OFF"
+toggle.Font = Enum.Font.GothamBold
+toggle.TextSize = 14
+toggle.TextColor3 = Color3.fromRGB(255,100,100)
+toggle.BackgroundColor3 = Color3.fromRGB(40,40,40)
+toggle.BorderSizePixel = 0
+toggle.Parent = main
+
+local toggleCorner = Instance.new("UICorner", toggle)
+toggleCorner.CornerRadius = UDim.new(0, 8)
+
+-- Slider
+local bar = Instance.new("Frame")
+bar.Size = UDim2.new(1, -40, 0, 8)
+bar.Position = UDim2.new(0, 20, 0, 70)
+bar.BackgroundColor3 = Color3.fromRGB(60,60,60)
+bar.BorderSizePixel = 0
+bar.Parent = main
+
+local barCorner = Instance.new("UICorner", bar)
+barCorner.CornerRadius = UDim.new(1,0)
+
+local knob = Instance.new("Frame")
+knob.Size = UDim2.new(0, 14, 0, 20)
+knob.Position = UDim2.new(0, -7, -0.7, 0)
+knob.BackgroundColor3 = Color3.fromRGB(255,255,255)
+knob.BorderSizePixel = 0
+knob.Parent = bar
+
+local knobCorner = Instance.new("UICorner", knob)
+knobCorner.CornerRadius = UDim.new(0, 6)
+
+local speedText = Instance.new("TextLabel")
+speedText.Size = UDim2.new(1, 0, 0, 20)
+speedText.Position = UDim2.new(0, 0, 0, 100)
+speedText.BackgroundTransparency = 1
+speedText.Text = "Speed: 16"
+speedText.Font = Enum.Font.Gotham
+speedText.TextSize = 14
+speedText.TextColor3 = Color3.fromRGB(180,180,180)
+speedText.Parent = main
+
+-- Logic
+local enabled = false
+local dragging = false
+local currentSpeed = 16
+local guiVisible = true
+
+local function getHumanoid()
+	local char = player.Character or player.CharacterAdded:Wait()
+	return char:WaitForChild("Humanoid")
+end
+
+local function tweenKnob(alpha)
+	local goal = { Position = UDim2.new(alpha, -7, -0.7, 0) }
+	TweenService:Create(
+		knob,
+		TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		goal
+	):Play()
+end
+
+local function applySpeed(speed)
+	if enabled then
+		getHumanoid().WalkSpeed = speed
+	end
+end
+
+-- Toggle ON/OFF
+toggle.MouseButton1Click:Connect(function()
+	enabled = not enabled
+
+	if enabled then
+		toggle.Text = "ON"
+		toggle.TextColor3 = Color3.fromRGB(120,255,120)
+		toggle.BackgroundColor3 = Color3.fromRGB(30,60,30)
+		applySpeed(currentSpeed)
+	else
+		toggle.Text = "OFF"
+		toggle.TextColor3 = Color3.fromRGB(255,100,100)
+		toggle.BackgroundColor3 = Color3.fromRGB(40,40,40)
+		getHumanoid().WalkSpeed = 16
+	end
+end)
+
+-- Slider logic
+local function setFromX(x)
+	if not enabled then return end
+
+	local barX = bar.AbsolutePosition.X
+	local barWidth = bar.AbsoluteSize.X
+	local alpha = math.clamp((x - barX) / barWidth, 0, 1)
+
+	currentSpeed = math.floor(alpha * 100)
+	speedText.Text = "Speed: " .. currentSpeed
+
+	tweenKnob(alpha)
+	applySpeed(currentSpeed)
+end
+
+knob.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = false
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+		setFromX(input.Position.X)
+	end
+end)
+
+-- Keybind: RightShift toggles GUI
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == Enum.KeyCode.RightShift then
+		guiVisible = not guiVisible
+		main.Visible = guiVisible
+	end
+end)
+
+-- Reapply speed on respawn
+player.CharacterAdded:Connect(function()
+	task.wait(0.5)
+	if enabled then
+		applySpeed(currentSpeed)
+	end
+end)
